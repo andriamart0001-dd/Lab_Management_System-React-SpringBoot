@@ -9,8 +9,9 @@ import { VerificationQueuePage } from './pages/senior-tech';
 import { DashboardPage, ComponentShowcasePage } from './pages/shared';
 import PatientReportPage from './pages/public/PatientReportPage';
 
-// Global Toast Notifications
+// Global Toast Notifications & Report Print/PDF Preview
 import { ToastProvider } from './context/ToastContext';
+import { ReportPreviewProvider } from './context/ReportPreviewContext';
 import { ToastContainer } from './components/ui';
 
 // A simple PrivateRoute component to protect routes
@@ -43,8 +44,9 @@ const PrivateRoute = ({ children, requiredRole, allowedRoles }) => {
 function App() {
   return (
     <ToastProvider>
-      <ToastContainer />
-      <Router>
+      <ReportPreviewProvider>
+        <ToastContainer />
+        <Router>
         <Routes>
         {/* ======================================================== */}
         {/* 1. PUBLIC & AUTHENTICATION ROUTES                         */}
@@ -169,6 +171,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Router>
+    </ReportPreviewProvider>
   </ToastProvider>
   );
 }

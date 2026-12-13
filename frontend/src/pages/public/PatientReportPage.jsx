@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { API_URLS } from '../../constants';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 import {
   FileText,
   Lock,
@@ -38,6 +39,7 @@ import {
  */
 export default function PatientReportPage() {
   const { shareToken } = useParams();
+  const { openTestResultFromData } = useReportPreview();
 
   // Screen states: 'LOADING' | 'PREVIEW' | 'OTP_SENT' | 'VERIFIED' | 'ERROR'
   const [screenState, setScreenState] = useState('LOADING');
@@ -74,7 +76,6 @@ export default function PatientReportPage() {
 
   // 30-minute session countdown timer (in seconds)
   const [secondsRemaining, setSecondsRemaining] = useState(30 * 60);
-  const [isDownloading, setIsDownloading] = useState(false);
 
   // 1. Fetch public preview metadata on initial page load (or restore active session)
   useEffect(() => {
@@ -326,40 +327,16 @@ export default function PatientReportPage() {
     }
   };
 
-  // 4. View report in browser (new tab)
+  // 4. Open A4 Diagnostic Report Preview Modal
   const handleOpenReportPdf = () => {
-    if (!sessionData?.sessionToken) return;
-    const streamUrl = `${API_URLS.BASE}/public/report/${shareToken}/pdf?sessionToken=${sessionData.sessionToken}`;
-    window.open(streamUrl, '_blank', 'noopener,noreferrer');
+    if (!sessionData) return;
+    openTestResultFromData(sessionData, { autoPrint: false });
   };
 
-  // 5. Download report PDF directly to patient's device
-  const handleDownloadPdf = async () => {
-    if (!sessionData?.sessionToken) return;
-
-    try {
-      setIsDownloading(true);
-      const response = await axios.get(`${API_URLS.BASE}/public/report/${shareToken}/pdf`, {
-        headers: {
-          'X-Session-Token': sessionData.sessionToken
-        },
-        responseType: 'blob'
-      });
-
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = `${sessionData.reportNumber || 'Diagnostic-Report'}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-    } catch (err) {
-      alert('Could not download PDF report. Please try clicking "Open Report" instead.');
-    } finally {
-      setIsDownloading(false);
-    }
+  // 5. Open A4 Report Template & trigger Save-as-PDF / Print dialog
+  const handleDownloadPdf = () => {
+    if (!sessionData) return;
+    openTestResultFromData(sessionData, { autoPrint: true });
   };
 
   // Format seconds into MM:SS
@@ -783,15 +760,10 @@ export default function PatientReportPage() {
 
                 <button
                   onClick={handleDownloadPdf}
-                  disabled={isDownloading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
-                  title="Download signed PDF file to your phone or computer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                  title="Print or save official report as PDF"
                 >
-                  {isDownloading ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5" />
-                  )}
+                  <Download className="w-3.5 h-3.5" />
                   <span>Download PDF</span>
                 </button>
 
@@ -1036,14 +1008,9 @@ export default function PatientReportPage() {
                     </button>
                     <button
                       onClick={handleDownloadPdf}
-                      disabled={isDownloading}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors disabled:opacity-50"
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors"
                     >
-                      {isDownloading ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Download className="w-3.5 h-3.5" />
-                      )}
+                      <Download className="w-3.5 h-3.5" />
                       <span>Download PDF</span>
                     </button>
                   </div>

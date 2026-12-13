@@ -31,6 +31,17 @@ const authService = {
     }
   },
 
+  // Public forgot-password request sent to Admin review queue (FR-1.9)
+  requestPasswordReset: async (username) => {
+    try {
+      const response = await api.post(API_URLS.AUTH_REQUEST_PASSWORD_RESET, { username });
+      return response.data;
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Failed to submit reset request';
+      throw new Error(message);
+    }
+  },
+
   // Admin: Get all users
   getUsers: async () => {
     const response = await api.get(API_URLS.AUTH_USERS);

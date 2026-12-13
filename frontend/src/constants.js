@@ -1,7 +1,7 @@
 // All API endpoint URLs used across the React app
 // Reads from REACT_APP_API_BASE_URL (configured in Vercel or .env) or falls back to local backend
 export const API_URLS = {
-  BASE: process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080/api',
+  BASE: process.env.REACT_APP_API_BASE_URL || 'https://8080-agrg65qsbffyfxma4x5zelgmiy.instabox.tech/api',
 
   // --- Catalog Module ---
   CATALOG_TESTS: '/catalog/tests',           // GET all active tests / POST create new test
@@ -12,6 +12,9 @@ export const API_URLS = {
   AUTH_USERS: '/auth/users',                 // GET all staff users
   AUTH_REGISTER: '/auth/register',           // POST create new staff account
   AUTH_CHANGE_PASSWORD: '/auth/change-password', // POST update current user password
+  AUTH_REQUEST_PASSWORD_RESET: '/public/auth/request-password-reset', // POST public forgot-password request
+  ADMIN_USERS: '/admin/users',               // PUT /admin/users/{id}/unlock
+  ADMIN_PASSWORD_RESET_REQUESTS: '/admin/password-reset-requests', // GET/PUT pending staff reset requests
 
   // --- Results & Verification Module ---
   RESULTS: '/results',
@@ -30,6 +33,7 @@ export const API_URLS = {
   // --- Dashboard Module ---
   DASHBOARD_ADMIN_STATS: '/dashboard/admin-stats', // GET live admin operational metrics
   DASHBOARD_ANALYTICS: '/dashboard/analytics',     // GET live analytics datasets with ?startDate=&endDate=
+  DASHBOARD_AI_REPORT: '/dashboard/ai-report',     // POST generate Gemini AI structured PDF analytics report
 
   // --- Reports Module (FR-7 / E3) ---
   REPORTS: '/reports',

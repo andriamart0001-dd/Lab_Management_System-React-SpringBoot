@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import api from '../../services/api';
 import reportService from '../../services/reportService';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 import {
   PageHeader,
   Button,
@@ -51,6 +52,7 @@ import {
 const ReceptionPage = () => {
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
+  const { openTestResultReport } = useReportPreview();
 
   // Role check: Receptionist role restriction notice if needed
   const userRole = localStorage.getItem('role')?.toUpperCase();
@@ -780,7 +782,7 @@ const ReceptionPage = () => {
                       variant="secondary"
                       size="xs"
                       leftIcon={<ExternalLink size={12} />}
-                      onClick={() => reportService.openReportPdfInNewTab(rep.testResultId)}
+                      onClick={() => openTestResultReport(rep.testResultId, { autoPrint: false })}
                     >
                       View / Print
                     </Button>
@@ -797,7 +799,7 @@ const ReceptionPage = () => {
                       variant="primary"
                       size="xs"
                       leftIcon={<Download size={12} />}
-                      onClick={() => reportService.downloadReportPdfByResultId(rep.testResultId, `${rep.reportNumber}.pdf`)}
+                      onClick={() => openTestResultReport(rep.testResultId, { autoPrint: true })}
                     >
                       Download PDF
                     </Button>

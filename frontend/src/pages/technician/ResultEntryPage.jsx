@@ -13,7 +13,7 @@ import {
 } from '../../components/ui';
 import { FlaskConical, Save, Send, AlertTriangle, CheckCircle2, RotateCcw, Download, ExternalLink } from 'lucide-react';
 import resultService from '../../services/resultService';
-import reportService from '../../services/reportService';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 
 /**
  * ResultEntryPage — Lab technician result recording workbench.
@@ -23,6 +23,7 @@ import reportService from '../../services/reportService';
 const ResultEntryPage = () => {
   const location = useLocation();
   const { showSuccess, showError, showWarning } = useToast();
+  const { openTestResultReport } = useReportPreview();
   const [formData, setFormData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -370,7 +371,7 @@ const ResultEntryPage = () => {
                         variant="secondary"
                         size="xs"
                         leftIcon={<ExternalLink size={13} />}
-                        onClick={() => reportService.openReportPdfInNewTab(formData.resultId)}
+                        onClick={() => openTestResultReport(formData.resultId, { autoPrint: false })}
                       >
                         View / Print PDF
                       </Button>
@@ -378,7 +379,7 @@ const ResultEntryPage = () => {
                         variant="primary"
                         size="xs"
                         leftIcon={<Download size={13} />}
-                        onClick={() => reportService.downloadReportPdfByResultId(formData.resultId, `report-${formData.testSampleCode}.pdf`)}
+                        onClick={() => openTestResultReport(formData.resultId, { autoPrint: true })}
                       >
                         Download PDF
                       </Button>

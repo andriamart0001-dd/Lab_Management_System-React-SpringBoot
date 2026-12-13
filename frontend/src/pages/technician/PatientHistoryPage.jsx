@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import reportService from '../../services/reportService';
 import { Barcode128 } from '../../components/ui';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 
 /**
  * PatientHistoryPage — Patient profile and diagnostic order history with popup test allocation.
@@ -52,6 +53,7 @@ const PatientHistoryPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
+  const { openTestResultReport } = useReportPreview();
 
   // Role boundaries: Receptionist can register & order tests, but clinical results are restricted
   const userRole = localStorage.getItem('role')?.toUpperCase();
@@ -1185,7 +1187,7 @@ const PatientHistoryPage = () => {
                       variant="secondary"
                       size="xs"
                       leftIcon={<ExternalLink size={12} />}
-                      onClick={() => reportService.openReportPdfInNewTab(rep.testResultId)}
+                      onClick={() => openTestResultReport(rep.testResultId, { autoPrint: false })}
                     >
                       View / Print
                     </Button>
@@ -1202,7 +1204,7 @@ const PatientHistoryPage = () => {
                       variant="primary"
                       size="xs"
                       leftIcon={<Download size={12} />}
-                      onClick={() => reportService.downloadReportPdfByResultId(rep.testResultId, `${rep.reportNumber}.pdf`)}
+                      onClick={() => openTestResultReport(rep.testResultId, { autoPrint: true })}
                     >
                       Download PDF
                     </Button>

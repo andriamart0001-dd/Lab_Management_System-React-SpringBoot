@@ -15,6 +15,7 @@ import {
 import { CheckCircle2, XCircle, RefreshCw, AlertTriangle, ShieldAlert, FileText, Download, Printer, ExternalLink, Copy, Link as LinkIcon } from 'lucide-react';
 import resultService from '../../services/resultService';
 import reportService from '../../services/reportService';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 
 /**
  * VerificationQueuePage — Senior Lab Technician verification queue.
@@ -24,6 +25,7 @@ import reportService from '../../services/reportService';
  */
 const VerificationQueuePage = () => {
   const { showSuccess, showError, showWarning } = useToast();
+  const { openTestResultReport } = useReportPreview();
   const [queue, setQueue] = useState([]);
   const [approvedReports, setApprovedReports] = useState([]);
   const [activeTab, setActiveTab] = useState('pending');
@@ -309,8 +311,8 @@ const VerificationQueuePage = () => {
             variant="secondary"
             size="xs"
             leftIcon={<ExternalLink size={13} />}
-            onClick={() => reportService.openReportPdfInNewTab(row.testResultId)}
-            title="Open in new browser tab for viewing or printing"
+            onClick={() => openTestResultReport(row.testResultId, { autoPrint: false })}
+            title="View or print diagnostic report"
           >
             View
           </Button>
@@ -327,8 +329,8 @@ const VerificationQueuePage = () => {
             variant="primary"
             size="xs"
             leftIcon={<Download size={13} />}
-            onClick={() => reportService.downloadReportPdfByResultId(row.testResultId, `${row.reportNumber || 'report'}.pdf`)}
-            title="Download PDF to computer"
+            onClick={() => openTestResultReport(row.testResultId, { autoPrint: true })}
+            title="Print or save report as PDF"
           >
             Download
           </Button>
@@ -670,7 +672,7 @@ const VerificationQueuePage = () => {
                     variant="secondary"
                     size="sm"
                     leftIcon={<ExternalLink size={15} />}
-                    onClick={() => reportService.openReportPdfInNewTab(approvedReportMeta.resultId)}
+                    onClick={() => openTestResultReport(approvedReportMeta.resultId, { autoPrint: false })}
                   >
                     View / Print PDF
                   </Button>
@@ -678,7 +680,7 @@ const VerificationQueuePage = () => {
                     variant="primary"
                     size="sm"
                     leftIcon={<Download size={15} />}
-                    onClick={() => reportService.downloadReportPdfByResultId(approvedReportMeta.resultId, `report-${approvedReportMeta.testSampleCode}.pdf`)}
+                    onClick={() => openTestResultReport(approvedReportMeta.resultId, { autoPrint: true })}
                   >
                     Download PDF
                   </Button>

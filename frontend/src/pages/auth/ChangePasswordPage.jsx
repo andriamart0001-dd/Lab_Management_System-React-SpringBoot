@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, CheckCircle2, Circle } from 'lucide-react';
 import authService from '../../services/authService';
 import { FormInput, Button, ErrorAlert, SuccessAlert } from '../../components/ui';
 
@@ -28,18 +28,27 @@ const ChangePasswordPage = () => {
     }
   }, [navigate]);
 
+  // Live password strength policy rules (FR-1.3)
+  const passwordRules = [
+    { label: 'At least 8 characters', met: newPassword.trim().length >= 8 },
+    { label: 'At least 1 uppercase letter (A-Z)', met: /[A-Z]/.test(newPassword) },
+    { label: 'At least 1 number (0-9)', met: /[0-9]/.test(newPassword) },
+    { label: 'At least 1 special character (!@#$%^&*)', met: /[^A-Za-z0-9\s]/.test(newPassword) },
+  ];
+  const allRulesMet = passwordRules.every((rule) => rule.met);
+
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match. Please verify both fields.');
+    if (!allRulesMet) {
+      setError('Please meet all password strength requirements before continuing.');
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match. Please verify both fields.');
       return;
     }
 
@@ -105,10 +114,32 @@ const ChangePasswordPage = () => {
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="At least 6 characters"
+            placeholder="Minimum 8 characters"
             required
             autoFocus
           />
+
+          {/* Live Password Strength Checklist (FR-1.3) */}
+          <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 flex flex-col gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-0.5">
+              Password Requirements
+            </span>
+            {passwordRules.map((rule) => (
+              <div
+                key={rule.label}
+                className={`flex items-center gap-2 text-xs transition-colors ${
+                  rule.met ? 'text-green-700 font-medium' : 'text-gray-500'
+                }`}
+              >
+                {rule.met ? (
+                  <CheckCircle2 size={14} className="text-green-600 flex-shrink-0" />
+                ) : (
+                  <Circle size={14} className="text-gray-400 flex-shrink-0" />
+                )}
+                <span>{rule.label}</span>
+              </div>
+            ))}
+          </div>
 
           <FormInput
             label="Confirm New Password"

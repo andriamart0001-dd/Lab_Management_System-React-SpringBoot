@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, ShieldCheck, FlaskConical, CheckCircle2, UserCheck, Sparkles } from 'lucide-react';
+import { Activity, ShieldCheck, FlaskConical, CheckCircle2, UserCheck, Sparkles, KeyRound } from 'lucide-react';
 import authService from '../../services/authService';
-import { FormInput, Button, ErrorAlert } from '../../components/ui';
+import { FormInput, Button, ErrorAlert, SuccessAlert, Modal } from '../../components/ui';
 
 /**
  * Predefined demo accounts for quick role-based testing and viva presentations.
@@ -59,6 +59,43 @@ const LoginPage = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  // Forgot Password / Admin Reset Request Modal State (FR-1.9)
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [forgotUsername, setForgotUsername] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotError, setForgotError] = useState('');
+  const [forgotSuccess, setForgotSuccess] = useState('');
+
+  // Opens the Forgot Password modal and pre-fills username if already entered
+  const openForgotModal = () => {
+    setForgotUsername(username.trim());
+    setForgotError('');
+    setForgotSuccess('');
+    setForgotModalOpen(true);
+  };
+
+  // Submits a password reset request to the Admin review queue
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setForgotError('');
+    setForgotSuccess('');
+
+    if (!forgotUsername.trim()) {
+      setForgotError('Please enter your username or email address.');
+      return;
+    }
+
+    setForgotLoading(true);
+    try {
+      const result = await authService.requestPasswordReset(forgotUsername.trim());
+      setForgotSuccess(result.message || 'Request submitted. Your Lab Administrator has been notified.');
+    } catch (err) {
+      setForgotError(err.message || 'Unable to submit password reset request.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
 
   // Handle Quick-Fill button click
   const handleQuickFill = (roleObj) => {
@@ -186,6 +223,16 @@ const LoginPage = () => {
             required
           />
 
+          <div className="flex justify-end -mt-2">
+            <button
+              type="button"
+              onClick={openForgotModal}
+              className="text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+            >
+              Forgot Password?
+            </button>
+          </div>
+
           <Button
             type="submit"
             variant="primary"
@@ -204,6 +251,77 @@ const LoginPage = () => {
           </p>
         </div>
       </div>
+
+      {/* Admin-Mediated Forgot Password Modal (FR-1.9) */}
+      <Modal
+        isOpen={forgotModalOpen}
+        onClose={() => setForgotModalOpen(false)}
+        title="Request Password Reset"
+        size="sm"
+        footer={
+          forgotSuccess ? (
+            <Button variant="primary" size="sm" onClick={() => setForgotModalOpen(false)}>
+              Back to Login
+            </Button>
+          ) : (
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setForgotModalOpen(false)}
+                disabled={forgotLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleForgotSubmit}
+                loading={forgotLoading}
+              >
+                Submit Reset Request
+              </Button>
+            </div>
+          )
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-3 bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-900">
+            <KeyRound size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
+            <p>
+              For hospital security, password resets are approved by the Lab Administrator. Submit your username below and an Admin will issue a temporary password.
+            </p>
+          </div>
+
+          {forgotError && (
+            <ErrorAlert
+              title="Request Failed"
+              message={forgotError}
+              onDismiss={() => setForgotError('')}
+            />
+          )}
+
+          {forgotSuccess ? (
+            <SuccessAlert
+              title="Request Sent"
+              message={forgotSuccess}
+              autoDismiss={0}
+            />
+          ) : (
+            <form onSubmit={handleForgotSubmit}>
+              <FormInput
+                label="Staff Username / Email"
+                type="text"
+                value={forgotUsername}
+                onChange={(e) => setForgotUsername(e.target.value)}
+                placeholder="e.g. labtech@gmail.com"
+                required
+                autoFocus
+              />
+            </form>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -30,9 +30,16 @@ import {
   BarChart3,
   PieChart as PieChartIcon,
   Activity,
-  Layers
+  Layers,
+  Sparkles,
+  FileDown,
+  ShieldAlert,
+  Target,
+  LineChart as LineChartIcon
 } from 'lucide-react';
 import dashboardService from '../../services/dashboardService';
+import { useToast } from '../../context/ToastContext';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 
 /**
  * AdminAnalyticsPage — Laboratory Analytics & Performance Reports (TASK-017 / FR-10)
@@ -78,6 +85,12 @@ export default function AdminAnalyticsPage() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // AI Analytics report state
+  const { showSuccess, showError } = useToast();
+  const { openAnalyticsReport } = useReportPreview();
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState(null);
 
   /**
    * Fetches analytics datasets from Spring Boot backend API:
@@ -152,6 +165,26 @@ export default function AdminAnalyticsPage() {
     setEndDate(customEnd);
   };
 
+  /**
+   * Fetches aggregated historical stats + Gemini AI insights & strategic decisions JSON
+   * and opens the A4 visual HTML/Recharts Report Modal for preview and Save-as-PDF printing.
+   */
+  const handleGenerateAiReport = async () => {
+    try {
+      setAiGenerating(true);
+      setAiError(null);
+      const aiBundle = await dashboardService.generateAiAnalyticsReportData(startDate, endDate);
+      openAnalyticsReport(aiBundle, { autoPrint: false });
+      showSuccess('AI Visual Report ready with charts & strategic decisions.', 'AI Report Ready');
+    } catch (err) {
+      const msg = err.message || 'Unable to generate AI Analytics report.';
+      setAiError(msg);
+      showError(msg, 'AI Report Generation Failed');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
   // Color palette for category pie chart slices
   const CATEGORY_COLORS = [
     '#3B82F6', // Blue (Haematology)
@@ -187,8 +220,22 @@ export default function AdminAnalyticsPage() {
             </div>
           </div>
 
-          {/* Refresh Action Button */}
-          <div className="flex items-center gap-3">
+          {/* Header Action Buttons */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={handleGenerateAiReport}
+              disabled={aiGenerating || loading}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-all shadow-sm disabled:opacity-60"
+            >
+              {aiGenerating ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>{aiGenerating ? 'Analyzing Data...' : 'AI Visual Report (PDF)'}</span>
+            </button>
+
             <button
               onClick={() => fetchAnalytics(startDate, endDate)}
               disabled={loading}
@@ -360,6 +407,89 @@ export default function AdminAnalyticsPage() {
               <p className="text-[11px] text-slate-400 mt-0.5">Order to supervisor sign-off</p>
             </div>
           </div>
+        </div>
+
+        {/* ------------------------------------------------------------- */}
+        {/* AI OPERATIONAL INTELLIGENCE & STRUCTURED PDF REPORT CARD      */}
+        {/* ------------------------------------------------------------- */}
+        <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-blue-950 rounded-2xl p-6 shadow-md border border-indigo-800/60 text-white">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2.5 max-w-3xl">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  Powered by Google Gemini AI
+                </span>
+                <span className="text-[11px] text-slate-300">
+                  Period: <strong className="text-white font-mono">{startDate}</strong> to{' '}
+                  <strong className="text-white font-mono">{endDate}</strong> (vs prior baseline)
+                </span>
+                <span className="text-[11px] text-emerald-300/90 font-medium">
+                  • Aggregated Metrics Only (No Patient PII Sent)
+                </span>
+              </div>
+
+              <h2 className="text-lg font-bold tracking-tight text-white">
+                AI Operational Intelligence &amp; Visual PDF Report
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Backend aggregates workload, TAT efficiency, and baseline trends, then Gemini AI generates structured
+                decisions. Opens a printable A4 HTML template with 4 live charts ready to save as PDF.
+              </p>
+
+              {/* Included structured report highlights */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-1">
+                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-slate-200">
+                  <Target className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>4 Visual Recharts Graphs</span>
+                </div>
+                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-slate-200">
+                  <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Category Scores &amp; Risk Flags</span>
+                </div>
+                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-slate-200">
+                  <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0" />
+                  <span>Strategic Decision Plan</span>
+                </div>
+                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-slate-200">
+                  <LineChartIcon className="w-4 h-4 text-purple-300 shrink-0" />
+                  <span>7-Day Demand Forecast</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Download Action Column */}
+            <div className="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleGenerateAiReport}
+                disabled={aiGenerating || loading}
+                className="inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-bold text-slate-900 bg-white hover:bg-indigo-50 active:scale-95 transition-all shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {aiGenerating ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
+                    <span>Analyzing Metrics with AI...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-4 h-4 text-indigo-600" />
+                    <span>Open AI Visual Report (PDF)</span>
+                  </>
+                )}
+              </button>
+              <span className="text-[11px] text-slate-400 text-center sm:text-right">
+                Renders A4 template with charts for Save-as-PDF
+              </span>
+            </div>
+          </div>
+
+          {aiError && (
+            <div className="mt-4 p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 flex items-start gap-2.5 text-xs">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <span>{aiError}</span>
+            </div>
+          )}
         </div>
 
         {/* ------------------------------------------------------------- */}

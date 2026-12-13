@@ -24,6 +24,9 @@ import {
   UserX,
   UserCheck,
   Sparkles,
+  Lock,
+  Unlock,
+  XCircle,
 } from 'lucide-react';
 import adminUserService from '../../services/adminUserService';
 
@@ -65,6 +68,12 @@ const AdminUserManagementPage = () => {
   const [toggleStatusUser, setToggleStatusUser] = useState(null);
   const [toggling, setToggling] = useState(false);
 
+  // --- Account Unlock & Password Reset Requests State (FR-1.4, FR-1.9) ---
+  const [unlockingUserId, setUnlockingUserId] = useState(null);
+  const [resetRequests, setResetRequests] = useState([]);
+  const [processingRequestId, setProcessingRequestId] = useState(null);
+  const [rejectConfirmRequest, setRejectConfirmRequest] = useState(null);
+
   // Generates a random temporary password like "Temp4921!"
   const generateRandomPassword = () => {
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
@@ -75,8 +84,12 @@ const AdminUserManagementPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await adminUserService.getAllStaff();
-      setUsers(data || []);
+      const [usersData, requestsData] = await Promise.all([
+        adminUserService.getAllStaff(),
+        adminUserService.getPasswordResetRequests(),
+      ]);
+      setUsers(usersData || []);
+      setResetRequests(requestsData || []);
     } catch (err) {
       console.error('Failed to load staff list:', err);
       const errMsg =
@@ -206,6 +219,61 @@ const AdminUserManagementPage = () => {
     }
   };
 
+  // --------------------------------------------------------------------------
+  // ACCOUNT UNLOCK & RESET REQUEST QUEUE HANDLERS (FR-1.4, FR-1.9)
+  // --------------------------------------------------------------------------
+  const handleUnlockAccount = async (user) => {
+    setUnlockingUserId(user.id);
+    try {
+      await adminUserService.unlockStaffAccount(user.id);
+      showSuccess(`Account unlocked for ${user.username}.`, 'Account Unlocked');
+      await fetchUsers();
+    } catch (err) {
+      console.error('Failed to unlock staff account:', err);
+      showError(err.response?.data?.message || err.message || 'Failed to unlock account.', 'Unlock Failed');
+    } finally {
+      setUnlockingUserId(null);
+    }
+  };
+
+  const handleApproveResetRequest = async (req) => {
+    setProcessingRequestId(req.id);
+    try {
+      const result = await adminUserService.approvePasswordResetRequest(req.id);
+      // Reuse Reset Password success modal to display copyable credentials
+      setResetModalUser({ id: req.userId, username: req.username, role: req.role });
+      setResetSuccessData({
+        username: req.username,
+        temporaryPassword: result.temporaryPassword,
+        message: result.message,
+      });
+      setCopiedKey(false);
+      showSuccess(`Reset request approved for ${req.username}.`, 'Request Approved');
+      await fetchUsers();
+    } catch (err) {
+      console.error('Failed to approve reset request:', err);
+      showError(err.response?.data?.message || err.message || 'Failed to approve reset request.', 'Approval Failed');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleConfirmRejectResetRequest = async () => {
+    if (!rejectConfirmRequest) return;
+    setProcessingRequestId(rejectConfirmRequest.id);
+    try {
+      await adminUserService.rejectPasswordResetRequest(rejectConfirmRequest.id);
+      showInfo(`Reset request for ${rejectConfirmRequest.username} rejected.`, 'Request Rejected');
+      setRejectConfirmRequest(null);
+      await fetchUsers();
+    } catch (err) {
+      console.error('Failed to reject reset request:', err);
+      showError(err.response?.data?.message || err.message || 'Failed to reject reset request.', 'Rejection Failed');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
   // Copy helper
   const handleCopy = (text) => {
     if (navigator?.clipboard?.writeText) {
@@ -261,9 +329,19 @@ const AdminUserManagementPage = () => {
       header: 'Account Status',
       accessor: 'isActive',
       cell: (row) => (
-        <Badge variant={row.isActive ? 'green' : 'red'}>
-          {row.isActive ? 'Active' : 'Disabled'}
-        </Badge>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge variant={row.isActive ? 'green' : 'red'}>
+            {row.isActive ? 'Active' : 'Disabled'}
+          </Badge>
+          {row.accountLocked && (
+            <Badge variant="red">
+              <span className="inline-flex items-center gap-1">
+                <Lock size={11} />
+                Locked
+              </span>
+            </Badge>
+          )}
+        </div>
       ),
     },
     {
@@ -288,6 +366,21 @@ const AdminUserManagementPage = () => {
         const isSelf = row.username?.toLowerCase() === currentUsername.toLowerCase();
         return (
           <div className="flex items-center justify-end gap-2">
+            {/* Unlock Account Button (only shown when locked by failed attempts) */}
+            {row.accountLocked && (
+              <Button
+                variant="primary"
+                size="xs"
+                leftIcon={<Unlock size={13} />}
+                loading={unlockingUserId === row.id}
+                onClick={() => handleUnlockAccount(row)}
+                className="bg-amber-600 hover:bg-amber-700"
+                title="Unlock account locked due to failed logins"
+              >
+                Unlock
+              </Button>
+            )}
+
             {/* Reset Password Button */}
             <Button
               variant="outline"
@@ -317,6 +410,80 @@ const AdminUserManagementPage = () => {
     },
   ];
 
+  // Columns for the Pending Password Reset Requests queue tab (FR-1.9)
+  const resetRequestColumns = [
+    {
+      header: 'Staff Member',
+      accessor: 'username',
+      cell: (req) => (
+        <div>
+          <span className="font-semibold text-gray-900 block">{req.username}</span>
+          <span className="text-xs text-gray-400">Request #{req.id}</span>
+        </div>
+      ),
+    },
+    {
+      header: 'Role',
+      accessor: 'role',
+      cell: (req) => (
+        <Badge variant="blue">{req.role ? req.role.replace(/_/g, ' ') : 'N/A'}</Badge>
+      ),
+    },
+    {
+      header: 'Account Lock State',
+      accessor: 'accountLocked',
+      cell: (req) =>
+        req.accountLocked ? (
+          <Badge variant="red">
+            <span className="inline-flex items-center gap-1">
+              <Lock size={11} />
+              Locked
+            </span>
+          </Badge>
+        ) : (
+          <Badge variant="green">Unlocked</Badge>
+        ),
+    },
+    {
+      header: 'Requested At',
+      accessor: 'requestedAt',
+      cell: (req) => (
+        <span className="text-xs text-gray-600">
+          {req.requestedAt ? new Date(req.requestedAt).toLocaleString() : 'Just now'}
+        </span>
+      ),
+    },
+    {
+      header: 'Actions',
+      accessor: 'actions',
+      cell: (req) => (
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            variant="primary"
+            size="xs"
+            leftIcon={<KeyRound size={13} />}
+            loading={processingRequestId === req.id}
+            onClick={() => handleApproveResetRequest(req)}
+            title="Approve request and generate a new temporary password"
+          >
+            Approve & Issue
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            leftIcon={<XCircle size={13} />}
+            disabled={processingRequestId === req.id}
+            onClick={() => setRejectConfirmRequest(req)}
+            className="text-red-700 hover:bg-red-50 hover:border-red-200"
+            title="Reject reset request"
+          >
+            Reject
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   const roleOptions = [
     { value: 'LAB_TECHNICIAN', label: 'Lab Technician (Collection & Testing)' },
     { value: 'SENIOR_LAB_TECHNICIAN', label: 'Senior Lab Technician (Verification & Approvals)' },
@@ -341,6 +508,11 @@ const AdminUserManagementPage = () => {
               label: 'Lab Staff',
               value: 'STAFF',
               count: users.filter((u) => u.role !== 'ADMIN').length,
+            },
+            {
+              label: 'Reset Requests',
+              value: 'RESET_REQUESTS',
+              count: resetRequests.length,
             },
           ]}
           activeTab={activeTab}
@@ -378,20 +550,36 @@ const AdminUserManagementPage = () => {
           />
         )}
 
-        {/* Data Table */}
-        <DataTable
-          columns={columns}
-          data={filteredUsers}
-          loading={loading}
-          showActions={false}
-          emptyState={
-            <EmptyState
-              title="No Staff Accounts Found"
-              description="No user accounts match the selected category filter."
-              icon={<Users size={24} />}
-            />
-          }
-        />
+        {/* Data Table: Switch between Staff Accounts and Pending Password Reset Requests */}
+        {activeTab === 'RESET_REQUESTS' ? (
+          <DataTable
+            columns={resetRequestColumns}
+            data={resetRequests}
+            loading={loading}
+            showActions={false}
+            emptyState={
+              <EmptyState
+                title="No Pending Reset Requests"
+                description="All staff password reset requests have been resolved."
+                icon={<KeyRound size={24} />}
+              />
+            }
+          />
+        ) : (
+          <DataTable
+            columns={columns}
+            data={filteredUsers}
+            loading={loading}
+            showActions={false}
+            emptyState={
+              <EmptyState
+                title="No Staff Accounts Found"
+                description="No user accounts match the selected category filter."
+                icon={<Users size={24} />}
+              />
+            }
+          />
+        )}
 
         {/* ======================================================== */}
         {/* MODAL 1: CREATE NEW STAFF ACCOUNT                        */}
@@ -651,6 +839,22 @@ const AdminUserManagementPage = () => {
             }
             confirmLabel={toggleStatusUser.isActive ? 'Disable Account' : 'Activate Account'}
             variant={toggleStatusUser.isActive ? 'danger' : 'primary'}
+          />
+        )}
+
+        {/* ======================================================== */}
+        {/* MODAL 4: REJECT RESET REQUEST CONFIRMATION               */}
+        {/* ======================================================== */}
+        {rejectConfirmRequest && (
+          <ConfirmDialog
+            isOpen={Boolean(rejectConfirmRequest)}
+            onClose={() => setRejectConfirmRequest(null)}
+            onConfirm={handleConfirmRejectResetRequest}
+            loading={processingRequestId === rejectConfirmRequest.id}
+            title="Reject Password Reset Request?"
+            message={`Are you sure you want to reject the password reset request for "${rejectConfirmRequest.username}"? Their current password and account state will remain unchanged.`}
+            confirmLabel="Reject Request"
+            variant="danger"
           />
         )}
       </div>

@@ -47,6 +47,45 @@ export const adminUserService = {
     const payload = temporaryPassword ? { temporaryPassword } : {};
     const response = await api.post(`${API_URLS.AUTH_USERS}/${id}/reset-password`, payload);
     return response.data;
+  },
+
+  /**
+   * Unlocks a staff account that was locked after repeated failed login attempts (FR-1.4).
+   * @param {number} id User ID
+   * @returns {Promise<Object>} Updated user details
+   */
+  unlockStaffAccount: async (id) => {
+    const response = await api.put(`${API_URLS.ADMIN_USERS}/${id}/unlock`);
+    return response.data;
+  },
+
+  /**
+   * Fetches all pending staff password reset requests for the Admin queue (FR-1.9).
+   * @returns {Promise<Array>} Pending reset request records
+   */
+  getPasswordResetRequests: async () => {
+    const response = await api.get(API_URLS.ADMIN_PASSWORD_RESET_REQUESTS);
+    return response.data;
+  },
+
+  /**
+   * Approves a pending password reset request and generates a new temporary password.
+   * @param {number} requestId Reset request ID
+   * @returns {Promise<Object>} Confirmation message and generated temporary password
+   */
+  approvePasswordResetRequest: async (requestId) => {
+    const response = await api.put(`${API_URLS.ADMIN_PASSWORD_RESET_REQUESTS}/${requestId}/approve`);
+    return response.data;
+  },
+
+  /**
+   * Rejects a pending password reset request.
+   * @param {number} requestId Reset request ID
+   * @returns {Promise<Object>} Rejection confirmation message
+   */
+  rejectPasswordResetRequest: async (requestId) => {
+    const response = await api.put(`${API_URLS.ADMIN_PASSWORD_RESET_REQUESTS}/${requestId}/reject`);
+    return response.data;
   }
 };
 

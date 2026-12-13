@@ -22,7 +22,7 @@ import {
   Copy,
 } from 'lucide-react';
 import resultService from '../../services/resultService';
-import reportService from '../../services/reportService';
+import { useReportPreview } from '../../context/ReportPreviewContext';
 
 /**
  * MyResultsPage — Technician workbench to track their submitted diagnostic results.
@@ -35,6 +35,7 @@ import reportService from '../../services/reportService';
 const MyResultsPage = () => {
   const navigate = useNavigate();
   const { showError, showSuccess } = useToast();
+  const { openTestResultReport } = useReportPreview();
 
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -220,8 +221,8 @@ const MyResultsPage = () => {
                 variant="secondary"
                 size="xs"
                 leftIcon={<ExternalLink size={13} />}
-                onClick={() => reportService.openReportPdfInNewTab(row.id)}
-                title="View Official Diagnostic PDF"
+                onClick={() => openTestResultReport(row.id, { autoPrint: false })}
+                title="View Official Diagnostic Report"
               >
                 View
               </Button>
@@ -238,8 +239,8 @@ const MyResultsPage = () => {
                 variant="primary"
                 size="xs"
                 leftIcon={<Download size={13} />}
-                onClick={() => reportService.downloadReportPdfByResultId(row.id, `report-${row.testSampleCode}.pdf`)}
-                title="Download PDF"
+                onClick={() => openTestResultReport(row.id, { autoPrint: true })}
+                title="Print or Save PDF"
               >
                 Download
               </Button>

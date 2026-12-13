@@ -2,44 +2,17 @@ import api from './api';
 import { API_URLS } from '../constants';
 
 /**
- * reportService — Client methods for interacting with diagnostic PDF report endpoints.
+ * reportService — Client methods for interacting with clinical diagnostic report JSON endpoints.
+ * Report rendering and PDF printing are handled dynamically on the frontend via ReportPreviewModal.
  */
 export const reportService = {
   /**
-   * Downloads the official PDF report by TestResult ID.
-   * Fetches the binary blob and creates a temporary object URL for browser download.
+   * Fetches structured diagnostic report JSON details by TestResult ID
+   * for rendering inside TestResultReportTemplate.
    */
-  downloadReportPdfByResultId: async (resultId, filename = 'diagnostic-report.pdf') => {
-    const response = await api.get(`${API_URLS.REPORTS_BY_RESULT}/${resultId}/pdf`, {
-      responseType: 'blob',
-    });
-
-    const blob = new Blob([response.data], { type: 'application/pdf' });
-    const url = window.URL.createObjectURL(blob);
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => window.URL.revokeObjectURL(url), 10000);
-    return url;
-  },
-
-  /**
-   * Opens the official PDF report directly in a new browser tab for viewing and printing.
-   */
-  openReportPdfInNewTab: async (resultId) => {
-    const response = await api.get(`${API_URLS.REPORTS_BY_RESULT}/${resultId}/pdf`, {
-      responseType: 'blob',
-    });
-
-    const blob = new Blob([response.data], { type: 'application/pdf' });
-    const url = window.URL.createObjectURL(blob);
-    window.open(url, '_blank');
-    setTimeout(() => window.URL.revokeObjectURL(url), 60000);
-    return url;
+  getReportDetailsByResultId: async (resultId) => {
+    const response = await api.get(`${API_URLS.REPORTS_BY_RESULT}/${resultId}/details`);
+    return response.data;
   },
 
   /**
